@@ -1,9 +1,10 @@
 # [SD-02] SYSFORGE
-> STATE: DEV (READY FOR LOCAL VALIDATION)
-> VERSION: 1.1.8 · MODULE REDE & SEGURANÇA IMPLEMENTED
+> STATE: DEV (READY FOR LOCAL BUILD & DEPLOY)
+> VERSION: 1.2.0 · HOST AUTO-UPDATER IMPLEMENTED
 
 ## Último Ponto de Execução (The Dot)
-- [x] **Feature 1.1.8:** novo módulo `REDE & SEGURANÇA` (`gear/network_security.py` + `gui/security_view.py`) integrado ao `gui/app_window.py` nos modos Portable e Host — detecção de modem/gateway (HTTP/HTTPS + UPnP/SSDP + OUI), atalhos diretos ao painel, scanner LAN (/24), auditoria de segurança do Windows (Score 0–100), presets de DNS seguro, limpeza DNS/ARP/Temp, reset de proxy, restauração de `hosts` com backup, scan do Defender e exportação de relatório `.txt`.
+- [x] **Feature 1.2.0:** auto-update in-app no modo **Host** (`gear/updater.py` com download em background, barra de progresso, validação PE/SHA-256 e instalação silenciosa via Inno Setup), `setup_script.iss` com `AppId` fixo + `[InstallDelete]` + relançamento automático, `builder.py` exibindo SHA-256 e `force_restore_point` unificado.
+- [x] **Feature 1.1.8 publicada no GitHub** (commit `830889e`): novo módulo `REDE & SEGURANÇA` (`gear/network_security.py` + `gui/security_view.py`), deduplicação de rede, correções de segurança/bugs (Firefox, `blackbox`, `updater` com PE/SHA-256, `DISM -> SFC`, GPU honesta, `_diag_btn_container`, `ui_queue`), CGNAT, exportação `.txt`/`.json` e docs sincronizados.
 - [x] Migração para a conta de marca **SingDot** com histórico git limpo (anonimato total — sem nome real em código, docs ou histórico).
 - [x] Correção dos IDs do winget (AnyDesk e outros 7) — instalação de software funcional.
 - [x] Feedback honesto em todos os subsistemas (instalação, limpeza, ativação, reparos).

@@ -119,6 +119,15 @@ def main():
         os.remove("version_info.txt")
         print(f"[-] Arquivo removido: version_info.txt")
         
+    out_exe = os.path.join("dist", f"{exe_name}.exe")
+    if os.path.exists(out_exe):
+        import hashlib
+        h = hashlib.sha256()
+        with open(out_exe, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        print(f"[+] SHA-256 ({exe_name}.exe): {h.hexdigest()}")
+
     print(f"\n[+] Build {mode} concluido com sucesso! O executavel esta limpo na pasta 'dist/'.\n")
 
 if __name__ == "__main__":

@@ -17,9 +17,12 @@ def _run_bg(cmd, cb=None):
         return False
 
 def force_restore_point(cb=None):
+    from gear.repair_protocols import protocolo_guarda_chuva
     if cb: cb("⏳ Criando Ponto de Restauração...")
-    subprocess.run(["powershell", "-NoProfile", "-Command", "Enable-ComputerRestore -Drive 'C:\'"], creationflags=CREATE_NO_WINDOW)
-    return _run_bg(["powershell", "-NoProfile", "-Command", "Checkpoint-Computer -Description 'SysForge_Backup' -RestorePointType 'MODIFY_SETTINGS'"], cb)
+    ok = protocolo_guarda_chuva()
+    if cb:
+        cb("✅ Ponto de Restauração criado." if ok else "⚠️ Não foi possível criar o Ponto de Restauração.")
+    return ok
 
 def repair_sfc_dism(cb=None):
     if cb: cb("⏳ DISM: restaurando a imagem do Windows (pode levar 10-20 min, aguarde)...")

@@ -1,6 +1,6 @@
 # SYSFORGE - MATRIZ DE RASTREAMENTO (TIMELINE)
 **Status Atual:** ATIVO
-**Versão Atual:** 1.1.8 (Módulo de Rede, Detecção de Modem e Auditoria de Segurança)
+**Versão Atual:** 1.2.0 (Auto-Update In-App para Host + Inno Setup Upgrade Seguro)
 
 ## DIRETRIZES GLOBAIS DE PRODUÇÃO (REGRAS ABSOLUTAS)
 As regras a seguir são a lei máxima de desenvolvimento deste projeto. Elas não podem ser ignoradas ou alteradas pela IA.
@@ -16,6 +16,14 @@ As regras a seguir são a lei máxima de desenvolvimento deste projeto. Elas nã
 2. ATUALIZAR POR ÚLTIMO: Ao finalizar uma implementação solicitada, a IA DEVE registrar a mudança aqui e calcular a nova versão com base na Matriz de 4 Eixos.
 
 ## HISTÓRICO DE INTERVENÇÕES
+### [Versão 1.2.0] - Data: 2026-12-30
+- [Feature] Auto-updater in-app no modo **Host** (`gear/updater.py`): passa a localizar e baixar o asset `SysForge_Setup_v*.exe` diretamente da Release do GitHub em background (sem travar a UI), com barra de progresso real (`MB` + `%`), validação PE (`MZ`) + SHA-256 opcional e execução automática via Inno Setup (`/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`). Fallback para abrir a página da Release no navegador caso o asset não esteja presente.
+- [UI/UX] Overlay de atualização redesenhado no padrão brutalista do SysForge (`#FFFFFF` / `#000000` / `#D50000`) com barra de progresso determinada e botão `FECHAR` em caso de falha.
+- [Installer] `setup_script.iss` atualizado com `AppId` fixo (reconhecimento único de upgrade no Windows), `CloseApplications=yes`, `RestartApplications=yes`, `UninstallDisplayIcon`, `[InstallDelete]` removendo `SysForge_Host_v*.exe` antigo e regra `[Run]` para reabrir o app automaticamente após atualização silenciosa (`Check: WizardSilent`). Fallback `MyAppVersion` em `1.2.0`.
+- [Consolidação] `gear/system_repair.py::force_restore_point` unificado para delegar a `gear/repair_protocols.py::protocolo_guarda_chuva`.
+- [Build] `builder.py` passa a exibir o hash SHA-256 de cada executável compilado ao final do build (pronto para anexar nas notas/assets da Release).
+- [Build/Deploy] Não compilado nem enviado ao GitHub automaticamente (Regra 3 — aguarda validação local e comando explícito).
+
 ### [Versão 1.1.8] - Data: 2026-12-30
 - [Feature] Novo motor `gear/network_security.py` (zero dependências externas — apenas stdlib Python, `psutil` e APIs nativas do Windows): detecção do modem/roteador ativo na rede (gateway, MAC, tabela OUI, probe HTTP/HTTPS e descoberta UPnP/SSDP), status real de adaptador Wi-Fi/`wlansvc`, ping/latência/resolução DNS, IP público, checagem de portas do gateway local, scanner de dispositivos na sub-rede LAN (/24), auditoria completa de segurança do Windows (Score 0–100: Defender, ameaças ativas/histórico, Firewall, UAC, Proxy/PAC, arquivo `hosts`, portas TCP em escuta e chaves `Run`/`RunOnce`), presets de DNS seguro (DHCP, Cloudflare, Google, Quad9), limpeza de cache DNS/ARP + `%TEMP%`, renovação DHCP, reset de proxy, restauração do `hosts` com backup `.bak`, atualização + Quick Scan do Defender e exportação de relatório `.txt`.
 - [Interface] Nova view `gui/security_view.py` integrada em `gui/app_window.py` (`REDE & SEGURANÇA`, disponível tanto em Portable quanto em Host), seguindo os tokens visuais brutalistas do SysForge (`#FFFFFF` / `#000000` / `#D50000`) com 3 abas (`MODEM & REDE`, `DISPOSITIVOS LAN`, `AUDITORIA & LIMPEZA`), atalhos diretos para o painel do modem (incluindo `/padrao` para Vivo/Askey/MitraStar), cópia de IP e feedback honesto na barra inferior.
