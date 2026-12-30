@@ -39,14 +39,6 @@ def repair_disk_chkdsk(cb=None):
     cmd = ["cmd", "/c", "echo Y | chkdsk C: /f /r /x"]
     return _run_bg(cmd, cb)
 
-def reset_network(cb=None):
-    if cb: cb("⏳ Resetando Rede (Winsock, IP, DNS)...")
-    _run_bg(["netsh", "winsock", "reset"])
-    _run_bg(["netsh", "int", "ip", "reset"])
-    _run_bg(["ipconfig", "/flushdns"])
-    if cb: cb("✅ Rede resetada.")
-    return True
-
 def reset_windows_update(cb=None):
     if cb: cb("⏳ Recriando cache do Windows Update...")
     cmd = [
@@ -57,30 +49,3 @@ def reset_windows_update(cb=None):
         "net start wuauserv & net start cryptSvc & net start bits & net start msiserver"
     ]
     return _run_bg(cmd, cb)
-
-def scan_network_devices():
-    devices = []
-    
-    # Wi-Fi e CABO via ARP
-    out_arp = subprocess.run(["arp", "-a"], creationflags=CREATE_NO_WINDOW, capture_output=True, text=True, encoding='cp850', errors='ignore')
-    for line in out_arp.stdout.splitlines():
-        if "din" in line.lower() or "dynamic" in line.lower():
-            parts = line.split()
-            if len(parts) >= 2:
-                devices.append(f"📡 IP: {parts[0]:<15} | MAC: {parts[1]}")
-                
-    # Interfaces Wi-Fi
-    out_wifi = subprocess.run(["netsh", "wlan", "show", "interfaces"], creationflags=CREATE_NO_WINDOW, capture_output=True, text=True, encoding='cp850', errors='ignore')
-    for line in out_wifi.stdout.splitlines():
-        if "SSID" in line and "BSSID" not in line:
-            ssid = line.split(":", 1)[-1].strip()
-            if ssid: devices.append(f"📶 Wi-Fi Conectado: {ssid}")
-
-    # Bluetooth
-    bt_cmd = ["powershell", "-NoProfile", "-Command", "Get-PnpDevice -Class Bluetooth | Where-Object Status -eq 'OK' | Select-Object -ExpandProperty FriendlyName"]
-    out_bt = subprocess.run(bt_cmd, creationflags=CREATE_NO_WINDOW, capture_output=True, text=True, encoding='cp850', errors='ignore')
-    for line in out_bt.stdout.splitlines():
-        if line.strip():
-            devices.append(f"🔵 Bluetooth: {line.strip()}")
-            
-    return devices if devices else ["Nenhum dispositivo encontrado."]

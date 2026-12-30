@@ -9,16 +9,10 @@ def run_cmd(cmd):
         return False
 
 def protocolo_guarda_chuva():
-    # 1. Habilita a restauração no disco C:
-    run_cmd('Enable-ComputerRestore -Drive "C:\"')
-    
-    # 2. Cria o ponto de restauração
-    success = run_cmd('Checkpoint-Computer -Description "SysForge: Protocolo Guarda-Chuva" -RestorePointType "MODIFY_SETTINGS"')
-    
-    if success:
+    from gear.repair_protocols import protocolo_guarda_chuva as _create_restore_point
+    if _create_restore_point():
         return "[ OK ] Ponto de Restauração 'Protocolo Guarda-Chuva' criado com sucesso."
-    else:
-        return "[ ERRO ] Falha ao criar Ponto de Restauração. Prossiga com cautela."
+    return "[ ERRO ] Falha ao criar Ponto de Restauração. Prossiga com cautela."
 
 def fix_rede_falsa():
     yield "> Iniciando expurgo de protocolos de rede..."
@@ -69,12 +63,12 @@ def fix_explorer_congelado():
     yield "> [ SUCESSO ] Shell Windows reiniciado."
 
 def fix_imagem_sistema():
-    yield "> Iniciando reparo profundo de imagem (SFC/DISM)..."
+    yield "> Iniciando reparo profundo de imagem (DISM -> SFC)..."
     time.sleep(0.5)
-    yield "> Executando SFC /scannow (Isso pode demorar vários minutos)..."
-    run_cmd("sfc /scannow")
-    yield "> Executando DISM RestoreHealth (Isso pode demorar vários minutos)..."
+    yield "> Executando DISM RestoreHealth (pode levar vários minutos)..."
     run_cmd("DISM /Online /Cleanup-Image /RestoreHealth")
+    yield "> Executando SFC /scannow (pode levar vários minutos)..."
+    run_cmd("sfc /scannow")
     time.sleep(0.5)
     yield "> [ SUCESSO ] Integridade do sistema verificada e restaurada."
 

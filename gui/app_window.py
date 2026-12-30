@@ -110,8 +110,8 @@ class AppWindow(ctk.CTk):
         line_h = ctk.CTkFrame(self, height=1, fg_color="#E0E0E0", corner_radius=0)
         line_h.place(relx=0, rely=0.04, relwidth=1, anchor="w")
         
-        # Coordenadas
-        lbl_lat_lon = ctk.CTkLabel(self, text="LAT: 15.6014S | LON: 56.0978W", font=("Consolas", 9), text_color="#808080")
+        # Identificador neutro do nó local
+        lbl_lat_lon = ctk.CTkLabel(self, text="SYS.NODE: [LOCAL]", font=("Consolas", 9), text_color="#808080")
         lbl_lat_lon.place(relx=0.98, rely=0.015, anchor="ne")
         
         self.hud_frame = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0, height=30)
@@ -144,10 +144,6 @@ class AppWindow(ctk.CTk):
         for w in ['line_v', 'line_h', 'lbl_lat_lon', 'hud_frame']:
             if hasattr(self, w):
                 getattr(self, w).lift()
-
-        if getattr(self, '_hud_loop_started', None) is None:
-            self._hud_loop_started = True
-            threading.Thread(target=self._hud_telemetry_loop, daemon=True).start()
 
     def _hud_telemetry_loop(self):
         import time
@@ -183,7 +179,7 @@ class AppWindow(ctk.CTk):
         sb.grid(row=0, column=0, rowspan=2, sticky="nsew")
         sb.grid_propagate(False)
         sb.grid_columnconfigure(0, weight=1)
-        sb.grid_rowconfigure(14, weight=1)
+        sb.grid_rowconfigure(15, weight=1)
         self.sidebar = sb
 
         sb_sep = ctk.CTkFrame(sb, width=1, fg_color="#000000", corner_radius=0)
@@ -219,17 +215,18 @@ class AppWindow(ctk.CTk):
         items.extend([
             ("🛠️", "TWEAKS WINDOWS",       "tweaks",      7, (2, 0)),
             ("🚀", "STARTUP",              "startup",     8, (2, 0)),
+            ("🔐", "REDE & SEGURANÇA",     "security",    9, (2, 0)),
         ])
 
         # Cluster 3: Gestão de Pacotes
         if not IS_PORTABLE:
-            items.append(("📦", "SOFTWARES",        "softwares",   9, (10, 0)))
-            items.append(("🗑️", "APP MANAGER",      "app_manager", 10, (2, 0)))
+            items.append(("📦", "SOFTWARES",        "softwares",   10, (10, 0)))
+            items.append(("🗑️", "APP MANAGER",      "app_manager", 11, (2, 0)))
 
         # Cluster 4: Base
         items.extend([
-            ("📋", "LOGS",                 "logs",        11, (10, 0)),
-            ("ℹ️", "INFO",                 "info",        12, (2, 0)),
+            ("📋", "LOGS",                 "logs",        12, (10, 0)),
+            ("ℹ️", "INFO",                 "info",        13, (2, 0)),
         ])
 
         for icon, text, key, row, pad_y in items:
@@ -284,7 +281,7 @@ class AppWindow(ctk.CTk):
         # Ponte de Instalação (Portable <-> Host)
         import webbrowser
         bridge_btn = ctk.CTkFrame(sb, fg_color="#D50000", border_width=1, border_color="#000000", corner_radius=0, height=32)
-        bridge_btn.grid(row=13, column=0, padx=14, pady=(10, 0), sticky="ew")
+        bridge_btn.grid(row=14, column=0, padx=14, pady=(10, 0), sticky="ew")
         bridge_btn.pack_propagate(False)
         
         btn_txt = "⬇  INSTALAR SYSFORGE HOST" if IS_PORTABLE else "⬇  BAIXAR VERSÃO PORTABLE"
@@ -307,9 +304,13 @@ class AppWindow(ctk.CTk):
         # Footer badge
         from gear.updater import CURRENT_VERSION
         from gear.build_config import EDICAO_ATUAL
+        try:
+            os_tag = "WINDOWS 11" if sys.getwindowsversion().build >= 22000 else "WINDOWS 10"
+        except Exception:
+            os_tag = "WINDOWS"
         badge = ctk.CTkFrame(sb, fg_color="transparent", border_width=1, border_color="#000000", corner_radius=0)
-        badge.grid(row=15, column=0, padx=14, pady=(0, 14), sticky="sew")
-        ctk.CTkLabel(badge, text=f"v{CURRENT_VERSION} [{EDICAO_ATUAL}] · WINDOWS 11", font=("Consolas", 11), text_color="#000000").pack(pady=6)
+        badge.grid(row=16, column=0, padx=14, pady=(0, 14), sticky="sew")
+        ctk.CTkLabel(badge, text=f"v{CURRENT_VERSION} [{EDICAO_ATUAL}] · {os_tag}", font=("Consolas", 11), text_color="#000000").pack(pady=6)
 
     def _action_btn(self, parent, text, command, height=30):
         container = ctk.CTkFrame(parent, border_width=1, border_color="#000000", corner_radius=0, fg_color="#FFFFFF")
@@ -355,6 +356,7 @@ class AppWindow(ctk.CTk):
             "app_manager": self._build_app_manager,
             "cleaner": self._build_cleaner,
             "startup": self._build_startup,
+            "security": self._build_security,
             "repair": self._build_repair,
             "logs": self._build_logs,
             "info": self._build_info,
@@ -364,6 +366,10 @@ class AppWindow(ctk.CTk):
     def _build_cleaner(self, view):
         from gui.cleaner_view import build_cleaner_view
         build_cleaner_view(view)
+
+    def _build_security(self, view):
+        from gui.security_view import build_security_view
+        build_security_view(view)
 
     def select_view(self, name):
         self._current_view = name
@@ -538,15 +544,13 @@ class AppWindow(ctk.CTk):
             else: val_txt = f"{last_val:.1f} {unit}"
             cvs.create_text(w-5, 5, text=val_txt, anchor="ne", font=("Consolas", 11, "bold"), fill="#000000")
             
-        def draw_bar(cvs, pct):
+        def draw_gpu_na(cvs):
             cvs.delete("all")
             w = cvs.winfo_width()
             h = cvs.winfo_height()
             if w < 10 or h < 10: return
-            cvs.create_rectangle(0, h/2 - 10, w, h/2 + 10, fill="#E0E0E0", outline="#000000")
-            fw = w * (pct/100.0)
-            cvs.create_rectangle(0, h/2 - 10, fw, h/2 + 10, fill="#D50000", outline="#000000")
-            cvs.create_text(w/2, h/2, text=f"{pct:.1f}%", font=("Consolas", 11, "bold"), fill="#FFFFFF" if pct > 50 else "#000000")
+            cvs.create_rectangle(0, h/2 - 12, w, h/2 + 12, fill="#F5F5F5", outline="#000000")
+            cvs.create_text(w/2, h/2, text="Sensor em tempo real N/D", font=("Consolas", 10), fill="#555555")
 
         # Cache de processos (atualizado a cada 5 ciclos para evitar overhead)
         cached_proc_str = "Carregando..."
@@ -615,7 +619,6 @@ class AppWindow(ctk.CTk):
                 _disk_max = max(10, max(_disk_h))
                 _net_h = list(self.net_hist)
                 _net_max = max(10, max(_net_h))
-                _gpu_pct = 2.0 + c * 0.05
                 _proc_s = cached_proc_str
                 _up_s = uptime_str
                 _pow_s = pow_str
@@ -624,7 +627,7 @@ class AppWindow(ctk.CTk):
                 self.ui_queue.put(lambda h=_ram_h: draw_line(self.cvs_ram, h, 100))
                 self.ui_queue.put(lambda h=_disk_h, m=_disk_max: draw_line(self.cvs_disk, h, m, "MB/s"))
                 self.ui_queue.put(lambda h=_net_h, m=_net_max: draw_line(self.cvs_net, h, m, "Mbps"))
-                self.ui_queue.put(lambda g=_gpu_pct: draw_bar(self.cvs_gpu, g))
+                self.ui_queue.put(lambda: draw_gpu_na(self.cvs_gpu))
                 
                 self.ui_queue.put(lambda s=_proc_s: self.txt_procs.configure(text=s))
                 self.ui_queue.put(lambda s=_up_s: self.txt_uptime.configure(text=s))
@@ -840,19 +843,17 @@ class AppWindow(ctk.CTk):
     def _set_hostname(self):
         name = self.hostname_entry.get().strip()
         if name:
-            GenericWorker({"type":"hostname","name":name}, lambda m: self.after(0,lambda: self.lbl_dash_st.configure(text=m)), None).start()
+            GenericWorker({"type":"hostname","name":name}, lambda m: self.ui_queue.put(lambda msg=m: self.lbl_dash_st.configure(text=msg)), None).start()
 
     def _gen_report(self):
-        GenericWorker({"type":"report"}, lambda m: self.after(0,lambda: self.lbl_dash_st.configure(text=m)), None).start()
+        GenericWorker({"type":"report"}, lambda m: self.ui_queue.put(lambda msg=m: self.lbl_dash_st.configure(text=msg)), None).start()
 
     def _run_wupdate(self):
-        # Como _action_btn retorna um frame com eventos, evitamos mexer no estado interno dele
-        # Apenas alteramos o label_dash_st para indicar que está rodando.
-        GenericWorker({"type":"winupdate"}, lambda m: self.after(0,lambda: self.lbl_dash_st.configure(text=m)), lambda: self.after(0,lambda: self.lbl_dash_st.configure(text="✅ Windows Update finalizado."))).start()
+        GenericWorker({"type":"winupdate"}, lambda m: self.ui_queue.put(lambda msg=m: self.lbl_dash_st.configure(text=msg)), lambda: self.ui_queue.put(lambda: self.lbl_dash_st.configure(text="✅ Windows Update finalizado."))).start()
 
 
     def _set_power(self):
-        GenericWorker({"type":"power"}, lambda m: self.after(0,lambda: self.lbl_dash_st.configure(text=m)), lambda: self.after(0,lambda: self.lbl_power.configure(text="Atual: Alto Desempenho"))).start()
+        GenericWorker({"type":"power"}, lambda m: self.ui_queue.put(lambda msg=m: self.lbl_dash_st.configure(text=msg)), lambda: self.ui_queue.put(lambda: self.lbl_power.configure(text="Atual: Alto Desempenho"))).start()
 
     def _run_system_purge(self):
         do_temp = self.chk_temp.get()
@@ -1495,11 +1496,10 @@ class AppWindow(ctk.CTk):
         ctk.CTkLabel(card_rep, text="🪄 Reparo Mágico e Sistema", font=("Helvetica", 16, "bold"), text_color="#000000").pack(anchor="w", padx=20, pady=(8, 4))
         ctk.CTkFrame(card_rep, height=1, fg_color="#000000").pack(fill="x", padx=20, pady=4)
         
-        from gear.system_repair import repair_sfc_dism, repair_disk_chkdsk, reset_network, reset_windows_update, force_restore_point, scan_network_devices
+        from gear.system_repair import repair_sfc_dism, repair_disk_chkdsk, reset_windows_update, force_restore_point
         
         _action_btn_red(card_rep, "SFC + DISM (Reparo de Imagem)", lambda: _run_task(repair_sfc_dism)).pack(fill="x", padx=20, pady=5)
         _action_btn_red(card_rep, "Chkdsk (Reparo de Disco no próximo Boot)", lambda: _run_task(repair_disk_chkdsk)).pack(fill="x", padx=20, pady=5)
-        _action_btn_red(card_rep, "Reset de Rede (Winsock, IP, DNS)", lambda: _run_task(reset_network)).pack(fill="x", padx=20, pady=5)
         _action_btn_red(card_rep, "Reset do Windows Update", lambda: _run_task(reset_windows_update)).pack(fill="x", padx=20, pady=5)
         
         ctk.CTkLabel(card_rep, text="Atenção: Alguns reparos podem demorar minutos.", font=("Consolas", 11), text_color="#000000").pack(pady=(4, 15))
@@ -1521,35 +1521,12 @@ class AppWindow(ctk.CTk):
         _action_btn_red(card_lic, "Ativar Windows (HWID Digital)", lambda: _run_task(activate_windows), "#D50000", "#B71C1C").pack(fill="x", padx=20, pady=5)
         _action_btn_red(card_lic, "Backup de Product Keys", lambda: _run_task(capture_product_keys), "#F59E0B", "#D97706").pack(fill="x", padx=20, pady=(5, 15))
 
-        card_scan = self._card(col_right)
-        card_scan.pack(fill="x", pady=(0, 10))
-        ctk.CTkLabel(card_scan, text="📡 Scanner de Dispositivos", font=("Helvetica", 16, "bold"), text_color="#000000").pack(anchor="w", padx=20, pady=(15, 6))
-        ctk.CTkFrame(card_scan, height=1, fg_color="#000000").pack(fill="x", padx=20, pady=4)
-        
-        def _do_scan():
-            self.lbl_repair_st.configure(text="⏳ Escaneando rede e bluetooth...")
-            self.scan_text.configure(state="normal")
-            self.scan_text.delete("1.0", "end")
-            self.scan_text.insert("end", "Iniciando scan...\n")
-            self.scan_text.configure(state="disabled")
-            
-            def _bg():
-                devs = scan_network_devices()
-                self.ui_queue.put(lambda: _upd_scan(devs))
-            import threading
-            threading.Thread(target=_bg, daemon=True).start()
-            
-        def _upd_scan(devs):
-            self.scan_text.configure(state="normal")
-            self.scan_text.delete("1.0", "end")
-            self.scan_text.insert("end", "\n".join(devs))
-            self.scan_text.configure(state="disabled")
-            self.lbl_repair_st.configure(text="✅ Scan concluído.")
-
-        _action_btn_red(card_scan, "Verificar Wi-Fi, Cabo e Bluetooth", _do_scan, "#A855F7", "#9333EA").pack(fill="x", padx=20, pady=4)
-        
-        self.scan_text = ctk.CTkTextbox(card_scan, height=50, fg_color="#F4F4F5", corner_radius=0, border_width=1, border_color="#000000", font=ctk.CTkFont(family="Consolas", size=11), text_color="#000000", state="disabled")
-        self.scan_text.pack(fill="x", padx=20, pady=(4, 8))
+        card_net_link = self._card(col_right)
+        card_net_link.pack(fill="x", pady=(0, 10))
+        ctk.CTkLabel(card_net_link, text="🔐 Rede, Modem e Segurança", font=("Helvetica", 16, "bold"), text_color="#000000").pack(anchor="w", padx=20, pady=(15, 6))
+        ctk.CTkFrame(card_net_link, height=1, fg_color="#000000").pack(fill="x", padx=20, pady=4)
+        ctk.CTkLabel(card_net_link, text="Reset de rede (Winsock/IP/DNS), scanner Wi-Fi/LAN/Bluetooth\ne auditoria foram centralizados na aba REDE & SEGURANÇA.", font=("Consolas", 11), text_color="#000000", justify="left").pack(anchor="w", padx=20, pady=(2, 6))
+        _action_btn_red(card_net_link, "Abrir Rede & Segurança →", lambda: self.select_view("security"), "#000000", "#333333").pack(fill="x", padx=20, pady=(0, 15))
 
         self.lbl_repair_st = ctk.CTkLabel(self.frame_repair, text="Aguardando ação...", font=("Consolas", 12), text_color="#000000")
         self.lbl_repair_st.pack(side="bottom", pady=4)
@@ -1980,11 +1957,11 @@ class AppWindow(ctk.CTk):
         if not self._diag_lock.acquire(blocking=False):
             return  # Já tem um diagnóstico rodando
         try:
-            def _set_state(state, txt):
+            def _set_state(txt):
                 for w in self._diag_btn_container.winfo_children():
-                    if isinstance(w, ctk.CTkButton):
-                        w.configure(state=state, text=txt)
-            self.ui_queue.put(lambda: _set_state("disabled", "⏳ Aguarde..."))
+                    if isinstance(w, ctk.CTkLabel):
+                        w.configure(text=txt)
+            self.ui_queue.put(lambda: _set_state("⏳ AGUARDE..."))
 
             def _clear(f):
                 for w in f.winfo_children(): w.destroy()
@@ -2077,9 +2054,7 @@ class AppWindow(ctk.CTk):
             dev_lines = [("⚠️ Nenhuma ferramenta detectada", AMBER)]
         _lines(self._diag_dev, dev_lines)
 
-        def _set_state(state, txt):
-            for w in self._diag_btn_container.winfo_children():
-                if isinstance(w, ctk.CTkButton):
-                    w.configure(state=state, text=txt)
-        _set_state("normal", "ANALISAR")
+        for w in self._diag_btn_container.winfo_children():
+            if isinstance(w, ctk.CTkLabel):
+                w.configure(text="ANALISAR")
 

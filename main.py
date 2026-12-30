@@ -22,11 +22,6 @@ except Exception:
     pass
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "--update-mode":
-        from gear.updater import execute_update_mode
-        execute_update_mode(sys.argv[2], sys.argv[3])
-        sys.exit(0)
-
     if len(sys.argv) > 1 and sys.argv[1] == "--resume-office":
         # Retomada automática pós-reboot: conclui a instalação limpa do Office.
         from gear.resume_office import run_resume_office

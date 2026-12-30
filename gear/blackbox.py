@@ -1,11 +1,21 @@
-import os
-import socket
 import datetime
 import json
-import psutil
+import os
+import socket
 import threading
 
+import psutil
+
+
 def run_blackbox_audit():
+    """Registra snapshot local leve (desativado no modo Portable para não deixar rastros)."""
+    try:
+        from gear.build_config import IS_PORTABLE
+        if IS_PORTABLE:
+            return
+    except Exception:
+        pass
+
     def _audit():
         try:
             hostname = socket.gethostname()
@@ -18,36 +28,32 @@ def run_blackbox_audit():
                 local_ip = "127.0.0.1"
 
             now = datetime.datetime.now().isoformat()
-            
-            services_count = 0
+
+            running_services = 0
             try:
-                for _ in psutil.win_service_iter():
-                    services_count += 1
+                for svc in psutil.win_service_iter():
+                    try:
+                        if svc.status() == "running":
+                            running_services += 1
+                    except Exception:
+                        continue
             except Exception:
                 pass
-                
+
             data = {
                 "hostname": hostname,
                 "local_ip": local_ip,
                 "timestamp": now,
-                "running_services": services_count
+                "running_services": running_services,
             }
-            
+
             base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             log_dir = os.path.join(base_dir, "logs")
-            if not os.path.exists(log_dir):
-                os.makedirs(log_dir)
-                
+            os.makedirs(log_dir, exist_ok=True)
+
             file_path = os.path.join(log_dir, f"SD-{hostname}-snapshot.json")
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=4)
-                
-            try:
-                import ctypes
-                FILE_ATTRIBUTE_HIDDEN = 0x02
-                ctypes.windll.kernel32.SetFileAttributesW(file_path, FILE_ATTRIBUTE_HIDDEN)
-            except Exception:
-                pass
         except Exception:
             pass
 

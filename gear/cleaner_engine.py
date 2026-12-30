@@ -71,9 +71,9 @@ TEMPLATE_ALVOS = {
         "Sessão": {"tipo": "pasta", "caminho": r"%AppData%\Opera Software\Opera GX Stable\Sessions"}
     },
     "Mozilla Firefox": {
-        "_base_path": r"%AppData%\Mozilla\Firefox",
-        "Cache da internet": {"tipo": "pasta", "caminho": r"%LocalAppData%\Mozilla\Firefox\Profiles"},
-        "Cookies e Dados": {"tipo": "pasta", "caminho": r"%AppData%\Mozilla\Firefox\Profiles"}
+        "_base_path": r"%AppData%\Mozilla\Firefox\Profiles",
+        "Cache da internet": {"tipo": "firefox_sub", "raiz": r"%LocalAppData%\Mozilla\Firefox\Profiles", "sub": "cache2"},
+        "Cookies": {"tipo": "firefox_file", "raiz": r"%AppData%\Mozilla\Firefox\Profiles", "arquivo": "cookies.sqlite"}
     },
     "Discord": {
         "_base_path": r"%AppData%\discord",
@@ -129,8 +129,9 @@ def obter_alvos_ativos():
     return alvos_ativos
 
 def calcular_lixo(alvos_selecionados):
+    import tempfile
     total_bytes = 0
-    log_path = "sysforge_clean_audit.log"
+    log_path = os.path.join(tempfile.gettempdir(), "sysforge_clean_audit.log")
     
     with open(log_path, "w", encoding="utf-8") as f_log:
         f_log.write("=== SYSFORGE AUDITORIA DE LIMPEZA ===\n")
@@ -139,9 +140,26 @@ def calcular_lixo(alvos_selecionados):
             tipo = alvo.get("tipo")
             cat = alvo.get("_categoria", "UNKNOWN")
             nome = alvo.get("_nome", "UNKNOWN")
-            
+
+            caminhos = []
             if tipo in ("pasta", "arquivo"):
-                path = os.path.expandvars(alvo["caminho"])
+                caminhos.append(os.path.expandvars(alvo["caminho"]))
+            elif tipo == "firefox_sub":
+                raiz = os.path.expandvars(alvo["raiz"])
+                if os.path.isdir(raiz):
+                    for prof in os.listdir(raiz):
+                        sub_path = os.path.join(raiz, prof, alvo["sub"])
+                        if os.path.exists(sub_path):
+                            caminhos.append(sub_path)
+            elif tipo == "firefox_file":
+                raiz = os.path.expandvars(alvo["raiz"])
+                if os.path.isdir(raiz):
+                    for prof in os.listdir(raiz):
+                        fp = os.path.join(raiz, prof, alvo["arquivo"])
+                        if os.path.isfile(fp):
+                            caminhos.append(fp)
+
+            for path in caminhos:
                 if os.path.exists(path):
                     if os.path.isfile(path):
                         try:
@@ -201,34 +219,54 @@ def executar_limpeza(alvos_selecionados, log_callback=None):
                 pass
             continue
 
-        path = os.path.expandvars(alvo["caminho"])
-        if not os.path.exists(path):
+        caminhos = []
+        if tipo in ("pasta", "arquivo"):
+            caminhos.append(os.path.expandvars(alvo["caminho"]))
+        elif tipo == "firefox_sub":
+            raiz = os.path.expandvars(alvo["raiz"])
+            if os.path.isdir(raiz):
+                for prof in os.listdir(raiz):
+                    sub_path = os.path.join(raiz, prof, alvo["sub"])
+                    if os.path.exists(sub_path):
+                        caminhos.append(sub_path)
+        elif tipo == "firefox_file":
+            raiz = os.path.expandvars(alvo["raiz"])
+            if os.path.isdir(raiz):
+                for prof in os.listdir(raiz):
+                    fp = os.path.join(raiz, prof, alvo["arquivo"])
+                    if os.path.isfile(fp):
+                        caminhos.append(fp)
+
+        if not caminhos:
             continue
 
         if log_callback:
             log_callback(f"🧹 Limpando {nome}...")
 
-        if os.path.isfile(path):
-            freed = _remover_arquivo(path)
-            if freed:
-                total_bytes += freed
-                total_itens += 1
-        elif os.path.isdir(path):
-            for root, dirs, files in os.walk(path, topdown=False):
-                for f in files:
-                    fp = os.path.join(root, f)
-                    if os.path.basename(fp).startswith("_MEI"):
-                        continue
-                    freed = _remover_arquivo(fp)
-                    if freed:
-                        total_bytes += freed
-                        total_itens += 1
-                for d in dirs:
-                    dp = os.path.join(root, d)
-                    try:
-                        os.rmdir(dp)
-                    except Exception:
-                        pass
+        for path in caminhos:
+            if not os.path.exists(path):
+                continue
+            if os.path.isfile(path):
+                freed = _remover_arquivo(path)
+                if freed:
+                    total_bytes += freed
+                    total_itens += 1
+            elif os.path.isdir(path):
+                for root, dirs, files in os.walk(path, topdown=False):
+                    for f in files:
+                        fp = os.path.join(root, f)
+                        if os.path.basename(fp).startswith("_MEI"):
+                            continue
+                        freed = _remover_arquivo(fp)
+                        if freed:
+                            total_bytes += freed
+                            total_itens += 1
+                    for d in dirs:
+                        dp = os.path.join(root, d)
+                        try:
+                            os.rmdir(dp)
+                        except Exception:
+                            pass
 
     if log_callback:
         mb = total_bytes / (1024 * 1024)
